@@ -1296,13 +1296,16 @@ defineSection({
     f1('44t', '㊹ 차감납부세액', 'calc', { expr: '(3호 155)', hint: '㊷ − ㊸이 아니라 155를 그대로 (152 경정세액공제가 있을 수 있음)', calc: v => v('155') }),
   ],
   panels: [{
-    title: '확인: 세 열 모두 ㊵ − ㊶ = ㊷',
+    title: '확인: ㊲ 수입금액 · 세 열 모두 ㊵ − ㊶ = ㊷',
     render: val => {
       const rows = ['a', 'b', 'c', 't'].map(k => {
         const d = val['40' + k] - val['41' + k], ok = same(d, val['42' + k]);
         return { k, d, ok };
       });
+      const no37 = parseAmt(state.v['37']) === null;
       return el('div', {},
+        no37 ? el('ul', { class: 'warns', style: 'margin:0 0 10px' }, el('li', {},
+          '㊲ 수입금액이 비어 있습니다. ㊲은 3호에서 이어받지 않는 입력칸이라, 7구역 엑셀(수입금액 시트)을 불러오거나 조정후수입금액명세서 ④ 계 합계를 위 칸에 직접 넣어야 합니다.')) : null,
         el('table', { class: 'rates' },
           el('thead', {}, el('tr', {}, el('th', {}, '열'), el('th', { class: 'num' }, '㊵ − ㊶'), el('th', { class: 'num' }, '㊷'), el('th', {}, ''))),
           el('tbody', {}, rows.map(r => el('tr', {},
