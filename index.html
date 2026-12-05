@@ -1113,7 +1113,112 @@ defineSection({
   panels: [MIN_TAX_PANEL],
 });
 
-/* (6구역부터 여기에 이어서 더합니다) */
+/* 6구역 · 별지 제3호서식 ⑤ 토지등 양도소득에 대한 법인세 계산 (135~150) — 서식 오른쪽 열 */
+defineSection({
+  id: 's5', form: '3', no: '⑤', title: '토지등 양도소득에 대한 법인세 계산', range: '135~150',
+  fields: [
+    { code: '135', line: '31', group: '양도차익', name: '등기자산', kind: 'input',
+      hint: '토지등 양도소득에 대한 법인세 계산서(부표2)에서 (없으면 비워 둠 = 0)', box: [1187, 372, 244, 55] },
+    { code: '136', line: '32', group: '양도차익', name: '미등기자산', kind: 'input',
+      hint: '없으면 비워 둠 = 0', box: [1187, 429, 244, 54] },
+    { code: '137', line: '33', name: '비과세소득', kind: 'input',
+      hint: '없으면 비워 둠 = 0', box: [1187, 485, 244, 56] },
+    { code: '138', line: '34', name: '과세표준', kind: 'calc',
+      expr: '(135 + 136 − 137)', calc: v => v('135') + v('136') - v('137'), box: [1187, 543, 244, 54] },
+    { code: '139', line: '35', name: '세율', kind: 'input', rate: true,
+      hint: '% 없이 숫자로 (예: 10 · 20 · 40) — 세율이 여럿이면 최고세율 1개 (없으면 비워 둠 = 0)', box: [1187, 599, 244, 44] },
+    { code: '140', line: '36', name: '산출세액', kind: 'input',
+      hint: '부표2의 산출세액 (자산마다 세율이 달라 138 × 139로 구하지 않음) (없으면 비워 둠 = 0)', box: [1187, 645, 244, 47] },
+    { code: '141', line: '37', name: '감면세액', kind: 'input',
+      hint: '없으면 비워 둠 = 0', box: [1187, 694, 244, 47] },
+    { code: '142', line: '38', name: '차감세액', kind: 'calc',
+      expr: '(140 − 141)', calc: v => v('140') - v('141'), box: [1187, 743, 244, 48] },
+    { code: '143', line: '39', name: '공제세액', kind: 'input',
+      hint: '없으면 비워 둠 = 0', box: [1187, 793, 244, 47] },
+    { code: '144', line: '58', name: '동업기업 법인세 배분액 (가산세 제외)', kind: 'input',
+      hint: '없으면 비워 둠 = 0', box: [1187, 842, 244, 49] },
+    { code: '145', line: '40', name: '가산세액 (동업기업 배분액 포함)', kind: 'input',
+      hint: '없으면 비워 둠 = 0', box: [1187, 893, 244, 52] },
+    { code: '146', line: '41', name: '가감계', kind: 'calc',
+      expr: '(142 − 143 + 144 + 145)', calc: v => v('142') - v('143') + v('144') + v('145'), box: [1187, 947, 244, 48] },
+    { code: '147', line: '42', group: '기납부세액', name: '수시부과세액', kind: 'input',
+      hint: '없으면 비워 둠 = 0', box: [1187, 997, 244, 44] },
+    { code: '148', line: '43', group: '기납부세액', name: '(   )세액', kind: 'input',
+      hint: '없으면 비워 둠 = 0', box: [1187, 1043, 244, 45] },
+    { code: '149', line: '44', group: '기납부세액', name: '계', kind: 'calc',
+      expr: '(147 + 148)', calc: v => v('147') + v('148'), box: [1187, 1090, 244, 45] },
+    { code: '150', line: '45', name: '차감납부할세액', kind: 'calc',
+      expr: '(146 − 149)', calc: v => v('146') - v('149'), box: [1187, 1137, 244, 45] },
+  ],
+});
+
+/* 6구역 · 별지 제3호서식 ⑥ 미환류소득 법인세 (161~166) — 서식 오른쪽 열 */
+defineSection({
+  id: 's6', form: '3', no: '⑥', title: '미환류소득 법인세', range: '161~166',
+  fields: [
+    { code: '161', line: '59', name: '과세대상 미환류소득', kind: 'input',
+      hint: '미환류소득에 대한 법인세 신고서에서 (없으면 비워 둠 = 0)', box: [1187, 1197, 244, 41] },
+    { code: '162', line: '60', name: '세율', kind: 'input', rate: true,
+      hint: '% 없이 숫자로 (대상이면 20) (없으면 비워 둠 = 0)', box: [1187, 1240, 244, 42] },
+    { code: '163', line: '61', name: '산출세액', kind: 'calc',
+      expr: '(161 × 162 ÷ 100)', calc: v => v('161') * v('162') / 100, box: [1187, 1284, 244, 56] },
+    { code: '164', line: '62', name: '가산세액', kind: 'input',
+      hint: '없으면 비워 둠 = 0', box: [1187, 1342, 244, 42] },
+    { code: '165', line: '63', name: '이자상당액', kind: 'input',
+      hint: '없으면 비워 둠 = 0', box: [1187, 1386, 244, 57] },
+    { code: '166', line: '64', name: '납부할세액', kind: 'calc',
+      expr: '(163 + 164 + 165)', calc: v => v('163') + v('164') + v('165'), box: [1187, 1445, 244, 54] },
+  ],
+});
+
+/* 분납 한도 (「법인세법」 제64조②, 시행령 제101조②)
+   납부할 세액 2천만원 이하 → 1천만원 초과분 / 2천만원 초과 → 세액의 50% 이하 (엑셀 분납 시트와 같은 IF) */
+const INSTALL = { low: 10000000, high: 20000000 };
+const installLimit = t => Number.isNaN(t) ? NaN
+  : t <= INSTALL.low ? 0 : t <= INSTALL.high ? t - INSTALL.low : Math.floor(t * 50 / 100);
+
+/* 6구역 · 별지 제3호서식 ⑦ 세액계 (151~155) — 서식 오른쪽 열 아래 */
+defineSection({
+  id: 's7', form: '3', no: '⑦', title: '세액계', range: '151~155',
+  fields: [
+    { code: '151', line: '46', name: '차감납부할 세액계', kind: 'calc',
+      hint: '④ 134 · ⑤ 150 · ⑥ 166을 이어받음',
+      expr: '(134 + 150 + 166)', calc: v => v('134') + v('150') + v('166'), box: [1187, 1519, 244, 65] },
+    { code: '152', line: '57', name: '사실과 다른 회계처리 경정 세액공제', kind: 'input',
+      hint: '없으면 비워 둠 = 0', box: [1187, 1586, 244, 135] },
+    { code: '153', line: '47', name: '분납세액계산범위액', kind: 'calc',
+      expr: '(151 − 124 − 133 − 145 − 152 + 131)',
+      calc: v => v('151') - v('124') - v('133') - v('145') - v('152') + v('131'), box: [1187, 1723, 244, 105] },
+    { code: '154', line: '48', name: '분납할세액', kind: 'input',
+      hint: '분납 계산서(엑셀 분납 시트)의 분납할 세액 — 아래 분납 한도 안에서 (분납 안 하면 비워 둠 = 0)', box: [1187, 1830, 244, 95] },
+    { code: '155', line: '49', name: '차감납부세액', kind: 'calc',
+      expr: '(151 − 152 − 154)', calc: v => v('151') - v('152') - v('154'), box: [1187, 1927, 244, 177] },
+  ],
+  panels: [{
+    title: '분납 한도 → 154',
+    render: val => {
+      const t = val['153'], lim = installLimit(t), n = val['154'];
+      const path = Number.isNaN(t) ? '' : t <= INSTALL.low ? '1천만원 이하? 예 → 분납 못 함 (0)'
+        : t <= INSTALL.high ? '1천만원 이하? 아니오  ›  2천만원 이하? 예 → 153 − 1천만원'
+        : '1천만원 이하? 아니오  ›  2천만원 이하? 아니오 → 153 × 50%';
+      const warn = [];
+      if (!Number.isNaN(n) && !Number.isNaN(lim) && n > lim) warn.push(`154 분납할세액 ${fmt(n)}원이 분납 한도 ${fmt(lim)}원보다 큽니다.`);
+      if (!Number.isNaN(n) && n < 0) warn.push('154 분납할세액은 음수일 수 없습니다.');
+      return el('div', {},
+        el('p', { class: 'ifpath' }, el('b', {}, `153 분납세액계산범위액 ${fmt(t)}`), ' : ', path),
+        el('table', { class: 'rates' },
+          el('thead', {}, el('tr', {}, el('th', {}, '153 범위액'), el('th', {}, '분납할 수 있는 세액'))),
+          el('tbody', {},
+            el('tr', { class: !Number.isNaN(t) && t <= INSTALL.low ? 'hit' : '' }, el('td', {}, '1천만원 이하'), el('td', {}, '없음')),
+            el('tr', { class: t > INSTALL.low && t <= INSTALL.high ? 'hit' : '' }, el('td', {}, '1천만원 초과 2천만원 이하'), el('td', {}, '1천만원을 넘는 금액')),
+            el('tr', { class: t > INSTALL.high ? 'hit' : '' }, el('td', {}, '2천만원 초과'), el('td', {}, '세액의 50% 이하')))),
+        el('p', { class: 'hint' }, `분납 한도 ${fmt(lim)}원 · 입력한 154 ${fmt(n)}원 · 납부기한이 지난 날부터 1개월(중소기업 2개월) 안에 분납 (「법인세법」 제64조②, 시행령 제101조②)`),
+        warn.length ? el('ul', { class: 'warns' }, warn.map(w => el('li', {}, w))) : null);
+    },
+  }],
+});
+
+/* (7구역부터 여기에 이어서 더합니다) */
 
 /* ---------- 시작 ---------- */
 document.addEventListener('DOMContentLoaded', () => { wire(); buildTabs(); buildInput(); buildForm(); showTab(state.tab); });
