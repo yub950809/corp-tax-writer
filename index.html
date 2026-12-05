@@ -175,7 +175,7 @@
     <input id="corp" placeholder="엑셀을 불러오거나 직접 입력" autocomplete="off"></label>
   <div class="tabs" id="tabs"></div>
   <div class="tools">
-    <label class="hidechk" title="⑤ 토지등 양도소득 · ⑥ 미환류소득처럼 회사마다 해당 여부가 갈리는 구역은, 값이 하나도 없으면 탭과 연결 보기에서 숨깁니다. 값을 넣으려면 끄세요.">
+    <label class="hidechk" title="⑤ 토지등 양도소득 · ⑥ 미환류소득처럼 회사마다 해당 여부가 갈리는 구역은, 값이 하나도 없으면 탭·연결 보기에서 숨기고 서식에서는 해당 없음으로 가립니다. 값을 넣으려면 끄세요.">
       <input type="checkbox" id="opt-hide"> 해당 없는 구역 숨기기 <span id="hide-count"></span></label>
     <button class="btn" id="btn-xlsx">엑셀 불러오기</button>
     <button class="btn" id="btn-save">작업 저장(.json)</button>
@@ -231,6 +231,7 @@
    ■ 해당 없으면 숨기는 구역
      defineSection({..., optional: true}) — 칸 값이 모두 0(빈칸)이면 '해당 없는 구역 숨기기'가 켜져 있을 때
      탭과 연결 보기에서 숨김 (예: ⑤ 토지등 양도소득, ⑥ 미환류소득). 보고 있는 탭은 숨기지 않음.
+     area: [x, y, 너비, 높이] 를 주면 서식에 찍어 보기에서도 그 구역 칸 전체를 '해당 없음'으로 가림.
 
    ■ 참고표(panels)
      defineSection({..., panels: [{ title, render: val => 요소 }]}) — 계산할 때마다 다시 그리는 읽기 전용 표
@@ -571,6 +572,22 @@ function buildForm() {
     r.append(title);
     svg.append(r, t);
   });
+  /* 해당 없는 구역(optional + area)은 서식 위 그 구역 칸 전체를 '해당 없음'으로 가림 — 보이기/숨기기는 refresh 에서 */
+  SECTIONS.filter(s => s.optional && s.area && s.form === state.page).forEach(s => {
+    const [x, y, w, h] = s.area;
+    const g = document.createElementNS(SVGNS, 'g');
+    g.setAttribute('class', 'secmask'); g.dataset.sec = s.id;
+    const r = document.createElementNS(SVGNS, 'rect');
+    Object.entries({ x, y, width: w, height: h, fill: '#eef0f3', 'fill-opacity': .94, stroke: '#9aa3b2', 'stroke-dasharray': '8 6' })
+      .forEach(([k, val]) => r.setAttribute(k, val));
+    const t = document.createElementNS(SVGNS, 'text');
+    Object.entries({ x: x + w / 2, y: y + h / 2, 'text-anchor': 'middle', 'dominant-baseline': 'middle',
+      'font-size': 30, 'font-family': 'Malgun Gothic, sans-serif', 'font-weight': 700, fill: '#6b7280' })
+      .forEach(([k, val]) => t.setAttribute(k, val));
+    t.textContent = `${s.no} ${s.title} — 해당 없음`;
+    t.setAttribute('textLength', Math.min(w - 40, t.textContent.length * 26)); t.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+    g.append(r, t); svg.append(g);
+  });
   if (F.corpBox) {
     const [x, y, w, h] = F.corpBox;
     const t = document.createElementNS(SVGNS, 'text');
@@ -622,6 +639,7 @@ function refresh() {
   SECTIONS.forEach(s => { const b = $('badge-' + s.id); if (b) { const [t, c] = badgeOf(s, val); b.textContent = t; b.className = 'badge ' + c; } });
   const hid = hiddenSecs(val);
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('hidden', hid.some(s => s.id === b.dataset.tab)));
+  document.querySelectorAll('.secmask').forEach(g => g.style.display = hid.some(s => s.id === g.dataset.sec) ? '' : 'none');
   $('opt-hide').checked = state.opts.hideEmpty !== false;
   $('hide-count').textContent = hid.length ? `(${hid.map(s => s.no).join('')} 숨김)` : '';
   if (state.tab === 'links') renderLinks(val);
@@ -1134,7 +1152,7 @@ defineSection({
 
 /* 6구역 · 별지 제3호서식 ⑤ 토지등 양도소득에 대한 법인세 계산 (135~150) — 서식 오른쪽 열 */
 defineSection({
-  id: 's5', form: '3', no: '⑤', title: '토지등 양도소득에 대한 법인세 계산', range: '135~150', optional: true,
+  id: 's5', form: '3', no: '⑤', title: '토지등 양도소득에 대한 법인세 계산', range: '135~150', optional: true, area: [799, 371, 633, 812],
   fields: [
     { code: '135', line: '31', group: '양도차익', name: '등기자산', kind: 'input',
       hint: '토지등 양도소득에 대한 법인세 계산서(부표2)에서 (없으면 비워 둠 = 0)', box: [1187, 372, 244, 55] },
@@ -1173,7 +1191,7 @@ defineSection({
 
 /* 6구역 · 별지 제3호서식 ⑥ 미환류소득 법인세 (161~166) — 서식 오른쪽 열 */
 defineSection({
-  id: 's6', form: '3', no: '⑥', title: '미환류소득 법인세', range: '161~166', optional: true,
+  id: 's6', form: '3', no: '⑥', title: '미환류소득 법인세', range: '161~166', optional: true, area: [799, 1196, 633, 304],
   fields: [
     { code: '161', line: '59', name: '과세대상 미환류소득', kind: 'input',
       hint: '미환류소득에 대한 법인세 신고서에서 (없으면 비워 둠 = 0)', box: [1187, 1197, 244, 41] },
