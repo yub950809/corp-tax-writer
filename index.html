@@ -157,6 +157,18 @@
   #view-form label{font-size:13px;display:flex;gap:4px;align-items:center}
   .sheet{background:#fff;border:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.06);max-width:900px;margin:0 auto}
   .sheet svg{display:block;width:100%;height:auto}
+  .sheet .page.off{display:none}
+  /* ---- 1구역: 글자칸 · 번호 선택칸 ---- */
+  .frow.k-text{border-left-color:#c9a2e0}
+  .frow.k-choice{border-left-color:#e57f9a}
+  .tag.k-text{background:#f1e6f8;color:#6b3a8a}
+  .tag.k-choice{background:#fbe4ea;color:#a3324f}
+  .famt input.money.txtval{text-align:left;font-variant-numeric:normal}
+  .famt input.money.choice{text-align:center;font-weight:700}
+  .famt .chosen{font-size:12.5px;margin-top:4px;color:#a3324f;font-weight:600;min-height:16px}
+  .famt .chosen.err{color:var(--bad)}
+  .secnote{margin:0;padding:12px 18px;background:#fff8e6;border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.75}
+  .secnote b{color:#8a5a00}
   .hidden{display:none !important}
   @media print{
     @page{size:A4;margin:0}
@@ -165,6 +177,9 @@
     main{padding:0;max-width:none}
     #view-form{display:block !important}
     .sheet{border:0;box-shadow:none;max-width:none}
+    .sheet .page,.sheet .page.off{display:block !important;break-after:page;page-break-after:always}
+    .sheet .page:last-child{break-after:auto;page-break-after:auto}
+    .sheet .page svg{max-height:296mm;width:auto;max-width:100%;margin:0 auto}
   }
 </style>
 </head>
@@ -175,7 +190,7 @@
     <input id="corp" placeholder="엑셀을 불러오거나 직접 입력" autocomplete="off"></label>
   <div class="tabs" id="tabs"></div>
   <div class="tools">
-    <label class="hidechk" title="⑤ 토지등 양도소득 · ⑥ 미환류소득처럼 회사마다 해당 여부가 갈리는 구역은, 값이 하나도 없으면 탭·연결 보기에서 숨기고 서식에서는 해당 없음으로 가립니다. 값을 넣으려면 끄세요.">
+    <label class="hidechk" title="⑤ 토지등 양도소득 · ⑥ 미환류소득처럼 회사마다 해당 여부가 갈리는 구역은, 값이 하나도 없으면 탭·연결 보기에서 숨깁니다 (서식에서는 그 칸을 공란으로 둡니다). 값을 넣으려면 끄세요.">
       <input type="checkbox" id="opt-hide"> 해당 없는 구역 숨기기 <span id="hide-count"></span></label>
     <button class="btn" id="btn-xlsx">엑셀 불러오기</button>
     <button class="btn" id="btn-save">작업 저장(.json)</button>
@@ -198,7 +213,7 @@
       <span id="form-pages"></span>
       <label><input type="checkbox" id="opt-zero"> 0원 칸도 찍기</label>
       <label><input type="checkbox" id="opt-boxes"> 입력 칸 테두리 보기</label>
-      <button class="btn" onclick="window.print()">인쇄 / PDF</button>
+      <button class="btn" onclick="window.print()" title="제1호서식 · 제3호서식을 한 쪽씩 모두 출력합니다">인쇄 / PDF (1호 · 3호 모두)</button>
     </div>
     <div class="sheet" id="sheet"></div>
   </section>
@@ -227,11 +242,16 @@
      pct  : (선택) true 면 % 로 입력·표시 (100% → 계산에는 1)
      label: (선택) val => '표기' — 연결 보기 탭에서 칸 이름 뒤에 (표기)로 붙음 (예: 121 적용 감면 이름·율)
      rate : (선택) true 면 세율처럼 % 없는 숫자로 계산 (20% → 20), 화면에만 % 표시
+     ── 글자칸 (1구역부터) ──
+     kind : 'text'   글자 그대로 (box 에 왼쪽 맞춤으로 찍음, align:'center' 면 가운데, cover:true 면 서식의 점을 흰색으로 덮고 찍음)
+            'choice' 번호 선택 (options: [{ no:'1', label:'내국', at:[x, y], alias:[...] }]) — 번호로 입력, 서식의 그 번호 위에 ○
+     src  : (선택) 'company' 면 맨 위 법인명 칸과 같은 값
+     xlrow: (선택) 엑셀 한 줄이 칸 여럿일 때 그 줄의 첫 칸 (예: '⑧⑨'), xlpick: s => 그 칸 몫
 
    ■ 해당 없으면 숨기는 구역
      defineSection({..., optional: true}) — 칸 값이 모두 0(빈칸)이면 '해당 없는 구역 숨기기'가 켜져 있을 때
      탭과 연결 보기에서 숨김 (예: ⑤ 토지등 양도소득, ⑥ 미환류소득). 보고 있는 탭은 숨기지 않음.
-     area: [x, y, 너비, 높이] 를 주면 서식에 찍어 보기에서도 그 구역 칸 전체를 '해당 없음'으로 가림.
+     서식에 찍어 보기 · 인쇄에서는 가리지 않고 공란으로 둠 (area 는 그 구역 자리 기록용).
 
    ■ 참고표(panels)
      defineSection({..., panels: [{ title, render: val => 요소 }]}) — 계산할 때마다 다시 그리는 읽기 전용 표
@@ -258,12 +278,15 @@ const FORMS = {
 const SECTIONS = [];
 const FIELD = {};
 const ALIAS = {};   // 엑셀 줄 이름 → 칸 번호
+const XLROW = {};   // 엑셀 한 줄이 서식 칸 여럿일 때 (예: '⑧⑨', '㉕~㉙') → 칸 번호들 (칸 정의의 xlrow)
+const xlKey = s => String(s).replace(/\s/g, '');
 function defineSection(sec) {
   const reg = f => {
     if (FIELD[f.code]) throw new Error('칸 번호 중복: ' + f.code);
     f.section = sec.id; f.form = f.form || sec.form;
     FIELD[f.code] = f;
     if (f.xl) ALIAS[f.xl] = f.code;
+    if (f.xlrow) (XLROW[xlKey(f.xlrow)] = XLROW[xlKey(f.xlrow)] || []).push(f.code);
   };
   sec.fields.forEach(reg);
   (sec.worksheets || []).forEach(ws => ws.fields.forEach(f => { f.form = null; reg(f); }));
@@ -291,14 +314,25 @@ function fmt(n) {
   const a = Math.abs(n).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
   return n < 0 ? '△' + a : a;
 }
+/* 글자칸(text) · 번호 선택칸(choice): 값이 글자 — 계산에는 쓰지 않음 */
+const isTextKind = f => !!f && (f.kind === 'text' || f.kind === 'choice');
+const optOf = (f, no) => (f.options || []).find(o => o.no === String(no == null ? '' : no).trim());
+const optR = o => o.r || (o.no.length > 1 ? 19 : 14);        // 서식 위 ○ 반지름: 두 자리 코드는 크게
+const normText = s => String(s == null ? '' : s).replace(/\s/g, '');
 /* 칸에 맞춰 쓰기: pct 칸은 1 → 100% */
 function fmtVal(f, n) {
+  if (isTextKind(f)) {
+    if (n === null || n === undefined || n === '') return '';
+    const o = f.kind === 'choice' && optOf(f, n);
+    return o ? `${o.no} ${o.label}` : String(n);
+  }
   if (f && f.pct) return (n === null || n === undefined) ? '' : fmt(n * 100) + (Number.isFinite(n) ? '%' : '');
   if (f && f.rate) return (n === null || n === undefined) ? '' : fmt(n) + (Number.isFinite(n) ? '%' : '');
   return fmt(n);
 }
 /* 엑셀 값과 같은가: 금액은 0.5원 안, 율(pct·rate)은 정확히 */
 function matchVal(f, a, b) {
+  if (isTextKind(f)) return normText(a) === normText(b);   // 글자는 띄어쓰기만 무시하고 같아야 함
   return (f && (f.pct || f.rate)) ? Math.abs(a - b) < 1e-9 : same(a, b);
 }
 
@@ -320,7 +354,9 @@ function evaluate() {
     const f = FIELD[code];
     if (!f) return NaN;
     let r;
-    if (f.kind === 'input') {
+    if (isTextKind(f)) {
+      r = f.src === 'company' ? (state.company || '') : String(state.v[code] == null ? '' : state.v[code]).trim();
+    } else if (f.kind === 'input') {
       const x = parseAmt(state.v[code]); r = x === null ? 0 : (f.pct ? x / 100 : x);
     } else if (f.kind === 'list') {
       r = (state.lists[code] || []).reduce((a, row) => { const x = parseAmt(row.amt); return a + (x === null ? 0 : x); }, 0);
@@ -361,10 +397,38 @@ function moneyInput(get, set, f) {
 }
 
 /* 칸 한 줄: [칸 번호·코드] [이름·설명·식] [금액] [엑셀 대조] */
-const KIND = { input: ['입력', 'k-input'], list: ['명세 합계', 'k-list'], calc: ['계산', 'k-calc'] };
+const KIND = { input: ['입력', 'k-input'], list: ['명세 합계', 'k-list'], calc: ['계산', 'k-calc'],
+  text: ['글자', 'k-text'], choice: ['번호 선택', 'k-choice'] };
+
+/* 글자칸: 적은 글자를 그대로 (src: 'company' 면 맨 위 법인명과 같은 값) */
+function textInput(f) {
+  const get = () => f.src === 'company' ? (state.company || '') : (state.v[f.code] || '');
+  const inp = el('input', { class: 'money txtval', id: 'in-' + f.code, autocomplete: 'off', placeholder: f.ph || '' });
+  inp.value = get();
+  inp.oninput = () => { if (f.src === 'company') setCompany(inp.value); else state.v[f.code] = inp.value; refresh(); };
+  return inp;
+}
+/* 번호 선택칸: 서식에 적힌 번호로 입력 → 아래에 고른 항목 이름, 서식 그림에는 그 번호 위에 ○ */
+function choiceInput(f) {
+  const inp = el('input', { class: 'money choice', id: 'in-' + f.code, inputmode: 'numeric', autocomplete: 'off', placeholder: '번호' });
+  const lab = el('div', { class: 'chosen' });
+  const show = () => {
+    const s = inp.value.trim(), o = s && optOf(f, s);
+    lab.textContent = !s ? '' : o ? `○ ${o.no} ${o.label}` : '없는 번호 — ' + f.options.map(x => x.no).join(' · ') + ' 중에서';
+    lab.classList.toggle('err', !!s && !o); inp.classList.toggle('err', !!s && !o);
+  };
+  inp.value = state.v[f.code] || '';
+  inp.oninput = () => { state.v[f.code] = inp.value.trim(); show(); refresh(); };
+  show();
+  return el('div', {}, inp, lab);
+}
+const optionText = f => f.options.map(o => `${o.no} ${o.label}`).join(' · ');
+
 function fieldRow(f, total) {
   let cell;
-  if (f.kind === 'input') cell = moneyInput(() => state.v[f.code], val => { state.v[f.code] = val; }, f);
+  if (f.kind === 'text') cell = textInput(f);
+  else if (f.kind === 'choice') cell = choiceInput(f);
+  else if (f.kind === 'input') cell = moneyInput(() => state.v[f.code], val => { state.v[f.code] = val; }, f);
   else cell = el('div', { class: 'out', id: 'out-' + f.code });
   const [tag, cls] = KIND[f.kind];
   return el('div', { class: `frow ${cls}${total ? ' total' : ''}`, id: 'row-' + f.code },
@@ -373,13 +437,14 @@ function fieldRow(f, total) {
       f.group ? el('div', { class: 'grp' }, f.group) : null,
       el('div', { class: 'nm' }, f.name, el('span', { class: 'tag ' + cls }, tag)),
       f.expr ? el('div', { class: 'ex' }, '식 ', f.expr) : null,
-      f.hint ? el('div', { class: 'sub' }, f.hint) : null),
+      f.hint ? el('div', { class: 'sub' }, f.hint) : null,
+      f.kind === 'choice' && !f.hideOpts ? el('div', { class: 'sub' }, '번호: ' + optionText(f)) : null),
     el('div', { class: 'famt' }, cell),
     el('div', { class: 'fxl' }, el('div', { class: 'chk', id: 'chk-' + f.code }), el('div', { class: 'xlv', id: 'xl-' + f.code })));
 }
-const fieldHead = () => el('div', { class: 'fhead' },
-  el('div', {}, '칸'), el('div', {}, '항목'), el('div', { style: 'text-align:right' }, '금액 (원)'), el('div', { class: 'fxl' }, '엑셀 대조'));
-const fieldGrid = (fields, totalCode) => el('div', { class: 'fgrid' }, fieldHead(), fields.map(f => fieldRow(f, f.code === totalCode)));
+const fieldHead = valHead => el('div', { class: 'fhead' },
+  el('div', {}, '칸'), el('div', {}, '항목'), el('div', { style: 'text-align:right' }, valHead || '금액 (원)'), el('div', { class: 'fxl' }, '엑셀 대조'));
+const fieldGrid = (fields, totalCode, valHead) => el('div', { class: 'fgrid' }, fieldHead(valHead), fields.map(f => fieldRow(f, f.code === totalCode)));
 
 function buildInput() {
   const root = $('view-input'); root.innerHTML = '';
@@ -387,11 +452,13 @@ function buildInput() {
     const total = sec.fields.filter(f => f.kind === 'calc').slice(-1)[0];   // 구역의 마지막 계산 칸 = 결과 → 굵게
     const card = el('div', { class: 'card', id: 'sec-' + sec.id },
       el('h2', {}, el('span', { class: 'secno' }, sec.no), sec.title, el('small', {}, `별지 제${sec.form}호서식 · ${sec.range}`),
-        el('span', { class: 'legend' },
-          el('span', { class: 'tag k-input' }, '입력'), '직접 넣는 칸 ',
-          el('span', { class: 'tag k-list' }, '명세 합계'), '아래 줄의 합 ',
-          el('span', { class: 'tag k-calc' }, '계산'), '자동')),
-      fieldGrid(sec.fields, total && total.code));
+        el('span', { class: 'legend' }, sec.legend
+          ? sec.legend.flatMap(([k, t]) => [el('span', { class: 'tag ' + KIND[k][1] }, KIND[k][0]), t + ' '])
+          : [el('span', { class: 'tag k-input' }, '입력'), '직접 넣는 칸 ',
+             el('span', { class: 'tag k-list' }, '명세 합계'), '아래 줄의 합 ',
+             el('span', { class: 'tag k-calc' }, '계산'), '자동'])),
+      sec.lead ? el('p', { class: 'secnote' }, sec.lead) : null,
+      fieldGrid(sec.fields, total && total.code, sec.valueHead));
     (sec.worksheets || []).forEach(ws => {
       card.append(el('div', { class: 'ws' },
         el('h3', {}, ws.title),
@@ -553,56 +620,71 @@ function buildForm() {
     pages.append(el('button', { class: 'btn' + (state.page === id ? ' on' : ''), style: state.page === id ? 'background:var(--accent);color:#fff' : '',
       onclick: () => { state.page = id; save(); buildForm(); } }, `제${id}호서식`));
   });
-  const F = FORMS[state.page] || FORMS['3'];
+  /* 서식마다 한 쪽씩 그림 — 화면에는 고른 서식만, 인쇄하면 1호 · 3호 모두 (CSS .page.off) */
+  if (!FORMS[state.page]) state.page = Object.keys(FORMS)[0];
+  $('sheet').innerHTML = '';
+  Object.keys(FORMS).forEach(pid => $('sheet').append(el('div', { class: 'page' + (pid === state.page ? '' : ' off'), 'data-form': pid }, buildPage(pid))));
+  setCompany(state.company);
+  $('opt-zero').checked = state.opts.zero; $('opt-boxes').checked = state.opts.boxes;
+  refresh();
+}
+function buildPage(pid) {
+  const F = FORMS[pid];
   const svg = document.createElementNS(SVGNS, 'svg');
   svg.setAttribute('viewBox', `0 0 ${F.w} ${F.h}`);
   const img = document.createElementNS(SVGNS, 'image');
   img.setAttribute('href', 'data:image/png;base64,' + $(F.img).textContent.trim());
   img.setAttribute('width', F.w); img.setAttribute('height', F.h);
   svg.append(img);
-  Object.values(FIELD).filter(f => f.form === state.page && f.box).forEach(f => {
+  Object.values(FIELD).filter(f => f.form === pid && f.box).forEach(f => {
     const [x, y, w, h] = f.box;
+    const txt = isTextKind(f), mid = f.align === 'center';     // 글자칸은 왼쪽 맞춤(또는 가운데), 금액은 오른쪽 맞춤
+    if (f.cover) {   // 서식에 미리 인쇄된 점(. . ~ . .)을 흰색으로 덮고 한 줄로 찍음 (값이 있을 때만)
+      const cv = document.createElementNS(SVGNS, 'rect');
+      Object.entries({ x: x + 2, y: y + 2, width: w - 4, height: h - 4, fill: '#fff', id: 'svgcov-' + f.code })
+        .forEach(([k, val]) => cv.setAttribute(k, val));
+      svg.append(cv);
+    }
     const r = document.createElementNS(SVGNS, 'rect');
     Object.entries({ x, y, width: w, height: h, fill: 'rgba(31,78,158,.07)', stroke: '#1f4e9e', 'stroke-dasharray': '4 3', class: 'boxmark' })
       .forEach(([k, val]) => r.setAttribute(k, val));
     const t = document.createElementNS(SVGNS, 'text');
-    Object.entries({ x: x + w - 10, y: y + h / 2 + 1, 'text-anchor': 'end', 'dominant-baseline': 'middle',
-      'font-size': 24, 'font-family': 'Malgun Gothic, sans-serif', 'font-weight': 600, fill: '#0b2f80', id: 'svg-' + f.code })
+    Object.entries({ x: !txt ? x + w - 10 : mid ? x + w / 2 : x + 10, y: y + h / 2 + 1, 'text-anchor': !txt ? 'end' : mid ? 'middle' : 'start', 'dominant-baseline': 'middle',
+      'font-size': txt ? 22 : 24, 'font-family': 'Malgun Gothic, sans-serif', 'font-weight': 600, fill: '#0b2f80', id: 'svg-' + f.code })
       .forEach(([k, val]) => t.setAttribute(k, val));
     t.dataset.w = w - 20;
     const title = document.createElementNS(SVGNS, 'title'); title.textContent = `${f.code} ${f.name}`;
     r.append(title);
     svg.append(r, t);
   });
-  /* 해당 없는 구역(optional + area)은 서식 위 그 구역 칸 전체를 '해당 없음'으로 가림 — 보이기/숨기기는 refresh 에서 */
-  SECTIONS.filter(s => s.optional && s.area && s.form === state.page).forEach(s => {
-    const [x, y, w, h] = s.area;
-    const g = document.createElementNS(SVGNS, 'g');
-    g.setAttribute('class', 'secmask'); g.dataset.sec = s.id;
-    const r = document.createElementNS(SVGNS, 'rect');
-    Object.entries({ x, y, width: w, height: h, fill: '#eef0f3', 'fill-opacity': .94, stroke: '#9aa3b2', 'stroke-dasharray': '8 6' })
-      .forEach(([k, val]) => r.setAttribute(k, val));
-    const t = document.createElementNS(SVGNS, 'text');
-    Object.entries({ x: x + w / 2, y: y + h / 2, 'text-anchor': 'middle', 'dominant-baseline': 'middle',
-      'font-size': 30, 'font-family': 'Malgun Gothic, sans-serif', 'font-weight': 700, fill: '#6b7280' })
-      .forEach(([k, val]) => t.setAttribute(k, val));
-    t.textContent = `${s.no} ${s.title} — 해당 없음`;
-    t.setAttribute('textLength', Math.min(w - 40, t.textContent.length * 26)); t.setAttribute('lengthAdjust', 'spacingAndGlyphs');
-    g.append(r, t); svg.append(g);
+  /* 번호 선택칸: 고른 번호 위에 ○ (테두리 보기를 켜면 고를 수 있는 자리를 점선 ○로 보임) */
+  Object.values(FIELD).filter(f => f.form === pid && f.kind === 'choice').forEach(f => {
+    const ring = (o, attrs) => {
+      const c = document.createElementNS(SVGNS, 'circle');
+      Object.entries(Object.assign({ cx: o ? o.at[0] : 0, cy: o ? o.at[1] : 0, r: o ? optR(o) : 14, fill: 'none' }, attrs))
+        .forEach(([k, val]) => c.setAttribute(k, val));
+      return c;
+    };
+    f.options.forEach(o => {
+      const c = ring(o, { stroke: '#1f4e9e', 'stroke-width': 1.5, 'stroke-dasharray': '3 3', class: 'boxmark' });
+      const title = document.createElementNS(SVGNS, 'title'); title.textContent = `${f.code} ${f.name}: ${o.no} ${o.label}`;
+      c.append(title); svg.append(c);
+    });
+    const c = ring(null, { stroke: '#0b2f80', 'stroke-width': 3, id: 'svgc-' + f.code });
+    c.style.display = 'none';
+    svg.append(c);
   });
+  /* 해당 없는 구역(⑤ · ⑥)은 서식에서 가리지 않고 그냥 공란으로 둠 (값이 0이면 찍지 않음) */
   if (F.corpBox) {
     const [x, y, w, h] = F.corpBox;
     const t = document.createElementNS(SVGNS, 'text');
     Object.entries({ x: x + w / 2, y: y + h / 2 + 1, 'text-anchor': 'middle', 'dominant-baseline': 'middle',
-      'font-size': 26, 'font-family': 'Malgun Gothic, sans-serif', 'font-weight': 700, fill: '#0b2f80', id: 'svg-corp' })
+      'font-size': 26, 'font-family': 'Malgun Gothic, sans-serif', 'font-weight': 700, fill: '#0b2f80', class: 'svg-corp' })
       .forEach(([k, val]) => t.setAttribute(k, val));
     t.dataset.w = w - 16;
     svg.append(t);
   }
-  $('sheet').innerHTML = ''; $('sheet').append(svg);
-  setCompany(state.company);
-  $('opt-zero').checked = state.opts.zero; $('opt-boxes').checked = state.opts.boxes;
-  refresh();
+  return svg;
 }
 
 /* ---------- 화면 새로 고침 ---------- */
@@ -618,14 +700,30 @@ function refresh() {
     if (xl) {
       if (xv === undefined) { xl.textContent = ''; chk.textContent = ''; chk.className = 'chk'; }
       else {
-        xl.textContent = fmtVal(f, xv);
+        xl.textContent = fmtVal(f, xv) + (f.kind === 'choice' && !optOf(f, xv) ? ' (번호가 아님)' : '');
         const ok = matchVal(f, xv, n);
-        chk.textContent = ok ? '✓ 일치' : '✗ 차이 ' + fmtVal(f, n - xv);
+        chk.textContent = ok ? '✓ 일치' : isTextKind(f) ? '✗ 다름' : '✗ 차이 ' + fmtVal(f, n - xv);
         chk.className = 'chk ' + (ok ? 'ok' : 'bad');
       }
     }
+    const inp = f.src === 'company' && $('in-' + f.code);     // ③ 법인명: 맨 위 법인명 칸을 고치면 따라감
+    if (inp && document.activeElement !== inp && inp.value !== (state.company || '')) inp.value = state.company || '';
+    const ring = $('svgc-' + f.code);
+    if (ring) {
+      const o = n && optOf(f, n);
+      if (o) { ring.setAttribute('cx', o.at[0]); ring.setAttribute('cy', o.at[1]); ring.setAttribute('r', optR(o)); ring.style.display = ''; }
+      else ring.style.display = 'none';
+    }
     const t = $('svg-' + f.code);
-    if (t) {
+    if (t && isTextKind(f)) {
+      const s = fmtVal(f, n) && String(n);
+      t.textContent = s;
+      const fs = +t.getAttribute('font-size');
+      const est = [...s].reduce((a, ch) => a + (/[ᄀ-ᇿ㄰-㆏가-힣]/.test(ch) ? fs : fs * 0.6), 0);
+      if (est > +t.dataset.w) { t.setAttribute('textLength', t.dataset.w); t.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
+      else t.removeAttribute('textLength');
+      const cv = $('svgcov-' + f.code); if (cv) cv.style.display = s ? '' : 'none';
+    } else if (t) {
       const empty = (f.kind === 'input' && parseAmt(state.v[f.code]) === null) || (n === 0 && !state.opts.zero);
       t.textContent = empty ? '' : fmtVal(f, n);
       const est = t.textContent.length * 14;
@@ -641,7 +739,6 @@ function refresh() {
   SECTIONS.forEach(s => { const b = $('badge-' + s.id); if (b) { const [t, c] = badgeOf(s, val); b.textContent = t; b.className = 'badge ' + c; } });
   const hid = hiddenSecs(val);
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('hidden', hid.some(s => s.id === b.dataset.tab)));
-  document.querySelectorAll('.secmask').forEach(g => g.style.display = hid.some(s => s.id === g.dataset.sec) ? '' : 'none');
   $('opt-hide').checked = state.opts.hideEmpty !== false;
   $('hide-count').textContent = hid.length ? `(${hid.map(s => s.no).join('')} 숨김)` : '';
   if (state.tab === 'links') renderLinks(val);
@@ -748,12 +845,11 @@ function setCompany(name) {
   state.company = (name || '').trim();
   if ($('corp').value !== state.company) $('corp').value = state.company;
   document.title = (state.company ? state.company + ' · ' : '') + '법인세 신고서 작성기';
-  const t = $('svg-corp');
-  if (t) {
+  document.querySelectorAll('.svg-corp').forEach(t => {     // 1호 · 3호 서식의 법인명 칸
     t.textContent = state.company;
     if (state.company.length * 26 > +t.dataset.w) { t.setAttribute('textLength', t.dataset.w); t.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
     else t.removeAttribute('textLength');
-  }
+  });
   save();
 }
 
@@ -770,11 +866,21 @@ async function importExcel(file) {
   const excel = {}, found = {};
   const listFields = Object.values(FIELD).filter(f => f.kind === 'list');
   sheets.forEach(sheet => {
+    /* 글자칸 값은 '서식에 적을 값' 열에서 읽음 (그 열이 없으면 줄의 마지막 글자) */
+    let valCol = -1;
+    sheet.rows.forEach(row => { if (valCol < 0) valCol = row.findIndex(c => typeof c === 'string' && xlKey(c) === '서식에적을값'); });
     sheet.rows.forEach(row => {
       const i0 = row.findIndex(c => c !== null && String(c).trim() !== '');
       if (i0 < 0) return;
       const head = String(row[i0]).trim();
       const rest = row.slice(i0 + 1);
+      const textCodes = (XLROW[xlKey(head)] || (FIELD[head] ? [head] : [])).filter(c => isTextKind(FIELD[c]));
+      if (textCodes.length) {
+        const raw = valCol > i0 ? row[valCol] : [...rest].reverse().find(c => c !== null && String(c).trim() !== '');
+        if (raw !== null && raw !== undefined && String(raw).trim() !== '')
+          textCodes.forEach((c, k) => { if (!(c in excel)) excel[c] = xlText(FIELD[c], raw, k, textCodes.length); });
+        return;
+      }
       const num = rest.find(c => typeof c === 'number');
       const key = FIELD[head] ? head : ALIAS[head];
       if (key && num !== undefined && !(key in excel)) excel[key] = num;
@@ -786,8 +892,12 @@ async function importExcel(file) {
       });
     });
   });
-  let filled = [];
+  let filled = [], unmapped = [];
   Object.values(FIELD).forEach(f => {
+    if (isTextKind(f) && f.code in excel && f.src !== 'company') {     // ③ 법인명은 위에서 법인명으로 채움
+      if (f.kind === 'text' || optOf(f, excel[f.code])) { state.v[f.code] = excel[f.code]; filled.push(f.code); }
+      else unmapped.push(`${f.code}(${excel[f.code]})`);
+    }
     if (f.kind === 'input' && f.code in excel) { state.v[f.code] = fmt(f.pct ? excel[f.code] * 100 : excel[f.code]); filled.push(f.code); }
     if (f.kind === 'list') {
       if (found[f.code]) { state.lists[f.code] = found[f.code]; filled.push(f.code + `(명세 ${found[f.code].length}줄)`); }
@@ -799,7 +909,26 @@ async function importExcel(file) {
   state.excel = Object.assign({}, state.excel, excel);   // 구역별 엑셀을 차례로 넣어도 앞 구역 대조가 남음
   buildInput(); buildForm();
   const codes = Object.keys(excel);
-  note(`엑셀 "${file.name}" 을 읽었습니다.\n법인명: ${corp ? '「' + corp + '」' : (state.company ? '엑셀에서 찾지 못함 — 「' + state.company + '」로 둡니다' : '엑셀에서 찾지 못했습니다 — 위 법인명 칸에 직접 넣어 주세요')}\n채운 칸: ${filled.join(', ') || '없음'}\n대조할 엑셀 값: ${codes.length ? codes.join(', ') : '없음 — 첫 칸에 서식 칸 번호(예: 101)가 있는 줄을 찾지 못했습니다.'}`);
+  note(`엑셀 "${file.name}" 을 읽었습니다.\n법인명: ${corp ? '「' + corp + '」' : (state.company ? '엑셀에서 찾지 못함 — 「' + state.company + '」로 둡니다' : '엑셀에서 찾지 못했습니다 — 위 법인명 칸에 직접 넣어 주세요')}\n채운 칸: ${filled.join(', ') || '없음'}\n대조할 엑셀 값: ${codes.length ? codes.join(', ') : '없음 — 첫 칸에 서식 칸 번호(예: 101)가 있는 줄을 찾지 못했습니다.'}` +
+    (unmapped.length ? `\n번호로 넣어야 할 선택칸 (엑셀 값이 서식 번호가 아니라 비워 둠): ${unmapped.join(', ')}` : ''));
+}
+
+/* 엑셀 값 → 글자칸 값
+   · 엑셀 한 줄이 칸 여럿이면(xlrow) '/' 로 나눈 조각 수가 맞을 때 차례로, 아니면 같은 값을 모두에
+   · xlpick 이 있으면 그 칸 몫만 골라냄 (예: ⑱ '기타법인 100' → 이름 / 코드)
+   · 선택칸은 번호 그대로, 아니면 항목 이름(alias 포함)이 똑같을 때만 번호로 바꿈 */
+function xlText(f, raw, k, count) {
+  let s = typeof raw === 'number'
+    ? (f.date && raw > 20000 ? (d => `${d.getUTCFullYear()}.${d.getUTCMonth() + 1}.${d.getUTCDate()}`)(new Date(Date.UTC(1899, 11, 30) + raw * 864e5)) : String(raw))
+    : String(raw).trim();
+  if (f.xlpick) s = f.xlpick(s);
+  else if (count > 1) { const parts = s.split(/\s*\/\s*/); if (parts.length === count) s = parts[k]; }
+  s = s.trim();
+  if (f.kind === 'choice') {
+    const o = optOf(f, s) || f.options.find(x => [x.label, ...(x.alias || [])].some(a => normText(a) === normText(s)));
+    return o ? o.no : s;
+  }
+  return s;
 }
 
 /* ---------- 버튼 ---------- */
@@ -834,6 +963,94 @@ function wire() {
 /* =====================================================================
    구역 정의 — 새 구역은 이 아래에 defineSection 을 하나씩 더합니다.
    ===================================================================== */
+
+/* 1구역 · 별지 제1호서식 앞쪽 글자칸 (①~㊱, ㊺~㊼) — 1구역 엑셀(기업개황 시트)의 칸 목록 그대로
+   · 글자칸(text)은 적은 글자를 그 칸에, 선택칸(choice)은 번호로 입력 → 서식 그림의 그 번호 위에 ○
+   · 엑셀 한 줄이 칸 여럿인 것(⑧⑨, ㉕~㉙, ㉛ ㉜, ㉞ ㉟ ㊱, ㊺ ㊻, ㊼)은 서식 칸마다 나누고 xlrow 로 엑셀 줄과 이음
+   · 엑셀 칸 목록에 없는 ⑫ 수시부과기간 · ㉑ 납부일 · ㉒ 신고기한 연장승인 · ㉚ · ㉝ · ㊽~㊿ 는 만들지 않음
+   · box · at 은 서식 그림(1587×2243) 픽셀. 값은 적지 않음 (화면 입력 또는 엑셀 불러오기) */
+const F1T = (code, name, box, extra) => Object.assign({ code, line: '', name, kind: 'text', box }, extra);
+const F1C = (code, name, options, extra) => Object.assign({ code, line: '', name, kind: 'choice', options }, extra);
+/* ㉓~㊱ 해당 1 · 미해당 2 — 왼쪽 표 / 오른쪽 표의 숫자 x, 줄마다 y */
+const F1_YN_X = { L: [676, 769], R: [1279, 1376] };
+const F1_YN = (code, side, y, name, xlrow) => F1C(code, name, [
+  { no: '1', label: '해당', at: [F1_YN_X[side][0], y], alias: ['여', '예'] },
+  { no: '2', label: '미해당', at: [F1_YN_X[side][1], y], alias: ['부', '아니오', '해당없음', '해당 없음'] },
+], { group: '해당 1 · 미해당 2', xlrow });
+/* ⑮ 종류별 구분 코드표 — 열: 중소기업 · 중견기업 · 상호출자제한기업 · 그 외 기업 · 당기순이익과세 / 줄: 상장 · 코스닥상장 · 기타 · 비영리 */
+const F1_KIND_X = [444, 522, 600, 677, 765], F1_KIND_Y = [638, 670, 702, 749];
+const F1_KIND_COL = ['중소기업', '중견기업', '상호출자제한기업', '그 외 기업', '당기순이익과세'];
+const F1_KIND_ROW = ['영리 상장법인', '영리 코스닥상장법인', '영리 기타법인', '비영리법인'];
+const F1_KIND = [[11, 71, 81, 91], [21, 72, 82, 92], [30, 73, 83, 93], [60, 74, 84, 94, 50]]
+  .flatMap((row, i) => row.map((no, j) => ({ no: String(no), label: `${F1_KIND_COL[j]} · ${F1_KIND_ROW[i]}`, at: [F1_KIND_X[j], F1_KIND_Y[i]] })));
+
+defineSection({
+  id: 's0', form: '1', no: '1호', title: '기업개황', range: '①~㊱, ㊺~㊼', valueHead: '서식에 적을 값',
+  legend: [['text', '그대로 적는 칸'], ['choice', '번호로 고르면 서식에 ○']],
+  lead: [el('b', {}, '선택칸은 번호로 입력합니다'), ' — ⑬~⑰, ㉓~㊱은 서식에 인쇄된 번호(1 · 2 · 30 …)를 넣으면 「서식에 찍어 보기」에서 그 번호 위에 ○가 그려집니다. (예: ⑭ 외부조정 → 1, ⑮ 중소기업·기타법인 → 30, ㉓ 미해당 → 2)',
+    el('br'), el('b', {}, '⑪ 사업연도는 한 줄로'), ' — 시작일 ~ 종료일을 한 칸에 한 줄로 적습니다. 서식에 인쇄된 점(. . ~ . .)은 덮고 그 한 줄을 찍습니다.'],
+  fields: [
+    F1T('①', '사업자등록번호', [408, 308, 404, 28], { ph: 'XXX-XX-XXXXX' }),
+    F1T('②', '법인등록번호', [1030, 308, 396, 28], { ph: 'XXXXXX-XXXXXXX' }),
+    { code: '③', line: '', name: '법인명', kind: 'text', src: 'company',
+      hint: '맨 위 법인명 칸과 같은 값입니다 (어느 쪽을 고쳐도 같이 바뀜) — 서식 ③ 칸에 찍힘' },
+    F1T('④', '전화번호', [1030, 339, 396, 29]),
+    F1T('⑤', '대표자성명', [408, 370, 404, 29]),
+    F1T('⑥', '전자우편주소', [1030, 370, 396, 29]),
+    F1T('⑦', '소재지', [408, 401, 1018, 29]),
+    F1T('⑧', '업태', [408, 432, 280, 30], { group: '⑧⑨ 업태 · 종목', xlrow: '⑧⑨', hint: '엑셀 한 줄에 "업태/종목"으로 적혀 있으면 / 앞쪽' }),
+    F1T('⑨', '종목', [816, 432, 210, 30], { group: '⑧⑨ 업태 · 종목', xlrow: '⑧⑨', hint: '엑셀 한 줄에 "업태/종목"으로 적혀 있으면 / 뒤쪽' }),
+    F1T('⑩', '주업종코드', [1212, 432, 214, 30], { align: 'center' }),
+    F1T('⑪', '사업연도', [408, 464, 404, 29], { align: 'center', cover: true, ph: 'YYYY.M.D ~ YYYY.M.D',
+      hint: '시작일 ~ 종료일을 한 줄로 (두 칸으로 나누지 않음)' }),
+    F1C('⑬', '법인구분', [
+      { no: '1', label: '내국', at: [421, 520], alias: ['내국법인'] },
+      { no: '2', label: '외국', at: [521, 520], alias: ['외국법인'] },
+      { no: '3', label: '외투', at: [607, 520], alias: ['외국인투자법인'] },
+    ], { hint: '3 외투이면 ( %) 안의 비율은 서식에 직접 적습니다' }),
+    F1C('⑭', '조정구분', [
+      { no: '1', label: '외부', at: [1043, 520], alias: ['외부조정'] },
+      { no: '2', label: '자기', at: [1155, 520], alias: ['자기조정'] },
+    ]),
+    F1C('⑮', '종류별 구분', F1_KIND, { hideOpts: true,
+      hint: '두 자리 코드 — 상장 11·71·81·91 / 코스닥상장 21·72·82·92 / 기타법인 30·73·83·93 / 비영리 60·74·84·94 · 당기순이익과세 50 (앞에서부터 중소 · 중견 · 상호출자제한 · 그 외)' }),
+    F1C('⑯', '외부감사대상', [
+      { no: '1', label: '해당', at: [1043, 579], alias: ['여', '대상'] },
+      { no: '2', label: '미해당', at: [1180, 579], alias: ['부', '대상 아님'] },
+    ]),
+    F1C('⑰', '신고구분', [
+      { no: '1', label: '정기신고', at: [1045, 639] },
+      { no: '2', label: '수정신고', at: [1045, 670] },
+      { no: '3', label: '기한후 신고', at: [1045, 702], alias: ['기한후신고'] },
+      { no: '4', label: '중도폐업신고', at: [1045, 733] },
+      { no: '5', label: '경정청구', at: [1045, 765] },
+    ], { hint: '2 수정신고의 가(서면분석) · 나(기타)는 서식에 직접 표시합니다' }),
+    F1T('⑱', '법인유형별 구분', [408, 781, 222, 29], { xlrow: '⑱', xlpick: s => s.replace(/\s*\d+\s*$/, ''),
+      hint: '유형 이름 (엑셀에 "이름 코드"로 함께 적혀 있으면 이름만)' }),
+    F1T('⑱코드', '법인유형별 구분 코드', [703, 781, 110, 29], { align: 'center', xlrow: '⑱', xlpick: s => (/(\d+)\s*$/.exec(s) || ['', ''])[1],
+      hint: '서식의 "코드" 칸 (엑셀에 "이름 코드"로 함께 적혀 있으면 끝의 숫자)' }),
+    F1T('⑲', '결산확정일', [1030, 781, 396, 29], { date: true, ph: 'YYYY.M.D' }),
+    F1T('⑳', '신고일', [408, 812, 404, 30], { date: true, ph: 'YYYY.M.D' }),
+    F1_YN('㉓', 'L', 932, '주식변동'),
+    F1_YN('㉔', 'R', 932, '장부전산화'),
+    F1_YN('㉕', 'L', 963, '사업연도의제', '㉕~㉙'),
+    F1_YN('㉖', 'R', 963, '결손금소급공제 법인세환급신청', '㉕~㉙'),
+    F1_YN('㉗', 'L', 995, '감가상각방법(내용연수)신고서 제출', '㉕~㉙'),
+    F1_YN('㉘', 'R', 995, '재고자산등평가방법신고서 제출', '㉕~㉙'),
+    F1_YN('㉙', 'L', 1026, '기능통화 채택 재무제표 작성', '㉕~㉙'),
+    F1_YN('㉛', 'L', 1058, '동업기업의 출자자(동업자)', '㉛ ㉜'),
+    F1_YN('㉜', 'R', 1058, '한국채택국제회계기준(K-IFRS) 적용', '㉛ ㉜'),
+    F1_YN('㉞', 'R', 1089, '미환류소득에 대한 법인세 신고', '㉞ ㉟ ㊱'),
+    F1_YN('㉟', 'L', 1121, '성실신고확인서 제출', '㉞ ㉟ ㊱'),
+    F1_YN('㊱', 'R', 1121, '부동산임대업 주업법인', '㉞ ㉟ ㊱'),
+    F1T('㊺', '조정반번호', [471, 1494, 325, 44], { xlrow: '㊺ ㊻' }),
+    F1T('㊻', '조정자관리번호', [471, 1541, 325, 44], { xlrow: '㊺ ㊻' }),
+    F1T('㊼-1', '성명', [1118, 1494, 308, 28], { group: '㊼ 조정자', xlrow: '㊼' }),
+    F1T('㊼-2', '사업자등록번호', [1118, 1525, 308, 28], { group: '㊼ 조정자', xlrow: '㊼' }),
+    F1T('㊼-3', '전화번호', [1118, 1556, 308, 29], { group: '㊼ 조정자', xlrow: '㊼' }),
+  ],
+  note: '엑셀을 불러오면 「서식에 적을 값」 열을 읽습니다. 선택칸에 번호 대신 글자가 적혀 있으면(예: "중소기업") 어느 번호인지 정할 수 없어 비워 두고 알려 줍니다 — 번호로 넣으세요.',
+});
 
 /* 2구역 · 별지 제3호서식 ① 각 사업연도 소득계산 (101~107) */
 defineSection({
